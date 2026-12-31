@@ -658,6 +658,7 @@
                                         <th class="py-3 px-4 text-center">Sisa Stok Batch</th>
                                         <th class="py-3 px-4 text-right">Harga Beli / Unit</th>
                                         <th class="py-3 px-4 text-center">Status Kelayakan FEFO</th>
+                                        <th class="py-3 px-4 text-center">Aksi</th>
                                     </tr>
                                 </thead>
                                 <tbody id="batchesTableBody" class="divide-y divide-slate-100 text-xs"></tbody>
@@ -677,6 +678,7 @@
                                         <th class="py-3 px-4 text-center">Jumlah</th>
                                         <th class="py-3 px-4">Keterangan / Referensi</th>
                                         <th class="py-3 px-4">Petugas</th>
+                                        <th class="py-3 px-4 text-center">Aksi</th>
                                     </tr>
                                 </thead>
                                 <tbody id="stockMutationBody" class="divide-y divide-slate-100 text-xs"></tbody>
@@ -778,6 +780,7 @@
                                         <th class="py-3.5 px-4">Alamat</th>
                                         <th class="py-3.5 px-4 text-center">Jml Transaksi</th>
                                         <th class="py-3.5 px-4 text-right">Total Pembelian</th>
+                                        <th class="py-3.5 px-4 text-center">Aksi</th>
                                     </tr>
                                 </thead>
                                 <tbody id="customersTableBody" class="divide-y divide-slate-100 text-xs"></tbody>
@@ -810,6 +813,7 @@
                                         <th class="py-3.5 px-4">Alamat</th>
                                         <th class="py-3.5 px-4">Termin & Rekening</th>
                                         <th class="py-3.5 px-4 text-right">Hutang Berjalan</th>
+                                        <th class="py-3.5 px-4 text-center">Aksi</th>
                                     </tr>
                                 </thead>
                                 <tbody id="suppliersTableBody" class="divide-y divide-slate-100 text-xs"></tbody>
@@ -934,6 +938,7 @@
                                             <th class="py-3 px-4">Kategori</th>
                                             <th class="py-3 px-4">Keterangan</th>
                                             <th class="py-3 px-4 text-right">Nominal</th>
+                                            <th class="py-3 px-4 text-center">Aksi</th>
                                         </tr>
                                     </thead>
                                     <tbody id="expensesTableBody" class="divide-y divide-slate-100 text-xs"></tbody>
@@ -1153,7 +1158,7 @@
         // ======================== KONFIGURASI APLIKASI ========================
         // 1. Untuk Preview di Canvas: biarkan IS_PREVIEW = true
         // 2. Untuk Deploy GitHub + Vercel: ubah IS_PREVIEW = false dan tempel URL Web App (/exec) dari Google Apps Script
-        const IS_PREVIEW = true;
+        const IS_PREVIEW = false;
         const DEFAULT_GAS_API_URL = 'https://script.google.com/macros/s/AKfycbwMp11qYflVaXejE3QWW55awkAEysMFYHeLu_hTH4Du8j82tsALpoDIRZfdFLpH3QCh/exec';
 
         // ======================== 1. DATE & SECURITY UTILITIES ========================
@@ -2752,11 +2757,14 @@
                         <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${p.status === 'Aktif' ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600'}">${escapeHtml(p.status)}</span>
                     </td>
                     <td class="py-3 px-4 text-right space-x-1 whitespace-nowrap">
-                        <button type="button" onclick="openProductModal('${escapeHtml(p.sku)}')" class="p-1.5 rounded-lg bg-slate-100 hover:bg-emerald-100 text-slate-600 hover:text-emerald-700" title="Edit Obat">
+                        <button type="button" onclick="openProductModal('${escapeHtml(p.sku)}')" class="p-1.5 rounded-lg bg-slate-100 hover:bg-amber-100 text-slate-600 hover:text-amber-700 transition" title="Edit Obat">
                             <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
                         </button>
-                        <button type="button" onclick="toggleProductStatus('${escapeHtml(p.sku)}')" class="p-1.5 rounded-lg bg-slate-100 hover:bg-rose-100 text-slate-600 hover:text-rose-700" title="Nonaktifkan / Aktifkan">
+                        <button type="button" onclick="toggleProductStatus('${escapeHtml(p.sku)}')" class="p-1.5 rounded-lg bg-slate-100 hover:bg-indigo-100 text-slate-600 hover:text-indigo-700 transition" title="Nonaktifkan / Aktifkan">
                             <i data-lucide="power" class="w-3.5 h-3.5"></i>
+                        </button>
+                        <button type="button" onclick="openDeleteProductModal('${escapeHtml(p.sku)}')" class="p-1.5 rounded-lg bg-slate-100 hover:bg-rose-100 text-slate-600 hover:text-rose-700 transition" title="Hapus Obat">
+                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
                         </button>
                     </td>
                 </tr>
@@ -2905,10 +2913,27 @@
             showToast(`Status ${p.name} diubah menjadi ${p.status}.`, 'warning');
         }
 
+        function openDeleteProductModal(sku) {
+            const p = state.products.find(i => i.sku === sku);
+            if (!p) return;
+            openConfirmDeleteModal(
+                'Konfirmasi Hapus Obat',
+                `Anda akan menghapus master obat <strong>${escapeHtml(p.name)}</strong> (${escapeHtml(p.sku)}) beserta batch terkait. Tindakan ini tidak dapat dibatalkan.`,
+                () => {
+                    state.products = state.products.filter(i => i.sku !== sku);
+                    state.batches = state.batches.filter(b => b.sku !== sku);
+                    syncToSpreadsheet('deleteProductFromSheet', sku);
+                    renderProductsTable();
+                    renderNotifications();
+                    showToast(`Obat ${p.name} berhasil dihapus.`, 'warning');
+                }
+            );
+        }
+
         function exportProductsCsv() {
             const headers = ['SKU,Barcode,Nama_Obat,Generik,Kategori,Satuan,Harga_Beli,Harga_Jual,Stok,Expired'];
             const rows = state.products.map(p =>
-                `"${p.sku}","${p.barcode}","${p.name.replace(/"/g, '""')}","${p.generic.replace(/"/g, '""')}","${p.category}","${p.unit}",${p.buyPrice},${p.sellPrice},${p.stock},"${p.expiry}"`
+                `"${p.sku}","${p.barcode}","${String(p.name).replace(/"/g, '""')}","${String(p.generic).replace(/"/g, '""')}","${p.category}","${p.unit}",${p.buyPrice},${p.sellPrice},${p.stock},"${p.expiry}"`
             );
             const blob = new Blob([headers.concat(rows).join('\n')], { type: 'text/csv;charset=utf-8;' });
             const a = document.createElement('a');
@@ -3015,11 +3040,21 @@
                         <td class="py-3 px-4 text-center font-bold">${b.qty}</td>
                         <td class="py-3 px-4 text-right whitespace-nowrap">${formatRupiah(b.buyPrice)}</td>
                         <td class="py-3 px-4 text-center whitespace-nowrap">${statusHtml}</td>
+                        <td class="py-3 px-4 whitespace-nowrap">
+                            <div class="flex items-center justify-center gap-1.5">
+                                <button type="button" onclick="openEditBatchModal('${escapeHtml(b.batchNo)}', '${escapeHtml(b.sku)}')" class="p-1.5 rounded-lg bg-slate-100 hover:bg-amber-100 text-slate-600 hover:text-amber-700 transition" title="Edit Batch">
+                                    <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                                </button>
+                                <button type="button" onclick="openDeleteBatchModal('${escapeHtml(b.batchNo)}', '${escapeHtml(b.sku)}')" class="p-1.5 rounded-lg bg-slate-100 hover:bg-rose-100 text-slate-600 hover:text-rose-700 transition" title="Hapus Batch">
+                                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                </button>
+                            </div>
+                        </td>
                     </tr>
                 `;
             }).join('');
 
-            document.getElementById('stockMutationBody').innerHTML = state.mutations.map(m => `
+            document.getElementById('stockMutationBody').innerHTML = state.mutations.map((m, idx) => `
                 <tr class="hover:bg-slate-50">
                     <td class="py-3 px-4 text-slate-500 whitespace-nowrap">${escapeHtml(m.timestamp)}</td>
                     <td class="py-3 px-4 font-bold text-slate-800">${escapeHtml(m.productName)}</td>
@@ -3028,8 +3063,186 @@
                     <td class="py-3 px-4 text-center font-bold ${Number(m.qty) > 0 ? 'text-emerald-600' : 'text-rose-600'}">${Number(m.qty) > 0 ? '+' + m.qty : m.qty}</td>
                     <td class="py-3 px-4 text-slate-600">${escapeHtml(m.ref)}</td>
                     <td class="py-3 px-4 text-slate-600">${escapeHtml(m.user)}</td>
+                    <td class="py-3 px-4 whitespace-nowrap">
+                        <div class="flex items-center justify-center gap-1.5">
+                            <button type="button" onclick="openEditMutationModal(${idx})" class="p-1.5 rounded-lg bg-slate-100 hover:bg-amber-100 text-slate-600 hover:text-amber-700 transition" title="Edit Mutasi">
+                                <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                            </button>
+                            <button type="button" onclick="openDeleteMutationModal(${idx})" class="p-1.5 rounded-lg bg-slate-100 hover:bg-rose-100 text-slate-600 hover:text-rose-700 transition" title="Hapus Mutasi">
+                                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                            </button>
+                        </div>
+                    </td>
                 </tr>
             `).join('');
+            lucide.createIcons();
+        }
+
+        function syncProductStockWithBatches(sku) {
+            const prod = state.products.find(p => p.sku === sku);
+            if (!prod) return;
+            const skuBatches = state.batches.filter(b => b.sku === sku);
+            if (skuBatches.length > 0) {
+                prod.stock = skuBatches.reduce((sum, b) => sum + Number(b.qty || 0), 0);
+                const todayDate = getLocalDateStr();
+                const nearest = skuBatches
+                    .filter(b => Number(b.qty) > 0 && String(b.expiry) >= todayDate)
+                    .sort((a, b) => new Date(a.expiry) - new Date(b.expiry))[0];
+                if (nearest) prod.expiry = nearest.expiry;
+            }
+        }
+
+        function openEditBatchModal(batchNo, sku) {
+            const batch = state.batches.find(b => b.batchNo === batchNo && b.sku === sku);
+            if (!batch) return;
+
+            document.getElementById('modalTitle').textContent = `Edit Batch FEFO: ${batch.batchNo}`;
+            document.getElementById('modalBody').innerHTML = `
+                <form onsubmit="saveEditBatchForm(event, '${escapeHtml(batchNo)}', '${escapeHtml(sku)}')" class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Nomor Batch</label>
+                        <input id="editBatchNo" required value="${escapeHtml(batch.batchNo)}" class="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Nama Obat</label>
+                        <input type="text" readonly value="${escapeHtml(batch.productName)}" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-100 text-slate-600">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Supplier</label>
+                        <input id="editBatchSupplier" required value="${escapeHtml(batch.supplier)}" class="w-full px-3 py-2 rounded-xl border border-slate-200">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Tanggal Kedaluwarsa</label>
+                        <input id="editBatchExpiry" type="date" required value="${escapeHtml(batch.expiry)}" class="w-full px-3 py-2 rounded-xl border border-slate-200">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Sisa Stok Batch</label>
+                        <input id="editBatchQty" type="number" min="0" required value="${Number(batch.qty)}" class="w-full px-3 py-2 rounded-xl border border-slate-200 font-bold">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Harga Beli / Unit (Rp)</label>
+                        <input id="editBatchBuyPrice" type="number" min="0" required value="${Number(batch.buyPrice)}" class="w-full px-3 py-2 rounded-xl border border-slate-200">
+                    </div>
+                    <div class="sm:col-span-2 pt-3 border-t border-slate-200 flex justify-end gap-2">
+                        <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 font-semibold">Batal</button>
+                        <button type="submit" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold">Simpan Perubahan Batch</button>
+                    </div>
+                </form>
+            `;
+            document.getElementById('modalOverlay').classList.remove('hidden');
+        }
+
+        function saveEditBatchForm(e, oldBatchNo, sku) {
+            e.preventDefault();
+            const batch = state.batches.find(b => b.batchNo === oldBatchNo && b.sku === sku);
+            if (!batch) return;
+
+            batch.batchNo = document.getElementById('editBatchNo').value.trim();
+            batch.supplier = document.getElementById('editBatchSupplier').value.trim();
+            batch.expiry = document.getElementById('editBatchExpiry').value;
+            batch.qty = Number(document.getElementById('editBatchQty').value);
+            batch.buyPrice = Number(document.getElementById('editBatchBuyPrice').value);
+
+            syncProductStockWithBatches(sku);
+            const prod = state.products.find(p => p.sku === sku);
+            syncToSpreadsheet('updateBatchInSheet', oldBatchNo, batch, prod ? prod.stock : null);
+
+            closeModal();
+            renderInventoryModule();
+            renderNotifications();
+            showToast(`Batch ${batch.batchNo} berhasil diperbarui.`, 'success');
+        }
+
+        function openDeleteBatchModal(batchNo, sku) {
+            const batch = state.batches.find(b => b.batchNo === batchNo && b.sku === sku);
+            if (!batch) return;
+            openConfirmDeleteModal(
+                'Konfirmasi Hapus Batch FEFO',
+                `Anda akan menghapus batch <strong>${escapeHtml(batch.batchNo)}</strong> (${escapeHtml(batch.productName)}, sisa ${batch.qty} unit). Stok master obat akan disesuaikan otomatis.`,
+                () => {
+                    const prod = state.products.find(p => p.sku === sku);
+                    state.batches = state.batches.filter(b => !(b.batchNo === batchNo && b.sku === sku));
+                    if (prod) {
+                        prod.stock = Math.max(0, Number(prod.stock || 0) - Number(batch.qty || 0));
+                    }
+                    syncToSpreadsheet('deleteBatchFromSheet', batchNo, sku, prod ? prod.stock : null);
+                    renderInventoryModule();
+                    renderNotifications();
+                    showToast(`Batch ${batchNo} berhasil dihapus.`, 'warning');
+                }
+            );
+        }
+
+        function openEditMutationModal(idx) {
+            const mut = state.mutations[idx];
+            if (!mut) return;
+
+            document.getElementById('modalTitle').textContent = `Edit Catatan Mutasi Stok`;
+            document.getElementById('modalBody').innerHTML = `
+                <form onsubmit="saveEditMutationForm(event, ${idx})" class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Waktu Mutasi</label>
+                        <input id="editMutTime" required value="${escapeHtml(mut.timestamp)}" class="w-full px-3 py-2 rounded-xl border border-slate-200">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">No. Batch</label>
+                        <input id="editMutBatch" required value="${escapeHtml(mut.batchNo)}" class="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Jenis Pergerakan</label>
+                        <select id="editMutType" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white">
+                            ${['MASUK', 'MASUK (PBF)', 'KELUAR', 'KELUAR (POS)', 'OPNAME', 'STOCK OPNAME'].map(t => `<option ${mut.type === t ? 'selected' : ''}>${t}</option>`).join('')}
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Jumlah (+/-)</label>
+                        <input id="editMutQty" type="number" required value="${Number(mut.qty)}" class="w-full px-3 py-2 rounded-xl border border-slate-200 font-bold">
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label class="block font-semibold text-slate-700 mb-1">Keterangan / Referensi</label>
+                        <input id="editMutRef" required value="${escapeHtml(mut.ref)}" class="w-full px-3 py-2 rounded-xl border border-slate-200">
+                    </div>
+                    <div class="sm:col-span-2 pt-3 border-t border-slate-200 flex justify-end gap-2">
+                        <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 font-semibold">Batal</button>
+                        <button type="submit" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold">Simpan Perubahan</button>
+                    </div>
+                </form>
+            `;
+            document.getElementById('modalOverlay').classList.remove('hidden');
+        }
+
+        function saveEditMutationForm(e, idx) {
+            e.preventDefault();
+            const mut = state.mutations[idx];
+            if (!mut) return;
+            const oldKey = { timestamp: mut.timestamp, sku: mut.sku, batchNo: mut.batchNo, ref: mut.ref };
+
+            mut.timestamp = document.getElementById('editMutTime').value.trim();
+            mut.batchNo = document.getElementById('editMutBatch').value.trim();
+            mut.type = document.getElementById('editMutType').value;
+            mut.qty = Number(document.getElementById('editMutQty').value);
+            mut.ref = document.getElementById('editMutRef').value.trim();
+
+            syncToSpreadsheet('updateMutationInSheet', oldKey, mut);
+            closeModal();
+            renderInventoryModule();
+            showToast('Catatan mutasi stok berhasil diperbarui.', 'success');
+        }
+
+        function openDeleteMutationModal(idx) {
+            const mut = state.mutations[idx];
+            if (!mut) return;
+            openConfirmDeleteModal(
+                'Konfirmasi Hapus Mutasi Stok',
+                `Anda akan menghapus catatan mutasi <strong>${escapeHtml(mut.productName)}</strong> (${escapeHtml(mut.type)} ${mut.qty}) dengan referensi <strong>${escapeHtml(mut.ref)}</strong>.`,
+                () => {
+                    const key = { timestamp: mut.timestamp, sku: mut.sku, batchNo: mut.batchNo, ref: mut.ref };
+                    state.mutations.splice(idx, 1);
+                    syncToSpreadsheet('deleteMutationFromSheet', key);
+                    renderInventoryModule();
+                    showToast('Catatan mutasi stok berhasil dihapus.', 'warning');
+                }
+            );
         }
 
         function switchInventoryTab(tab) {
@@ -3147,68 +3360,82 @@
                         <span class="px-2.5 py-1 rounded-full text-[10px] font-bold ${po.status === 'Lunas' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800'}">${escapeHtml(po.status)}</span>
                     </td>
                     <td class="py-3 px-4 text-right whitespace-nowrap">
-                        ${po.status !== 'Lunas'
-                            ? `<button type="button" onclick="markPoPaid('${escapeHtml(po.poNumber)}')" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold">Lunasi</button>`
-                            : `<span class="text-slate-400 text-[11px]">Selesai</span>`
-                        }
+                        <div class="flex items-center justify-end gap-1.5">
+                            ${po.status !== 'Lunas'
+                                ? `<button type="button" onclick="markPoPaid('${escapeHtml(po.poNumber)}')" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold">Lunasi</button>`
+                                : ''
+                            }
+                            <button type="button" onclick="openPurchaseModal('${escapeHtml(po.poNumber)}')" class="p-1.5 rounded-lg bg-slate-100 hover:bg-amber-100 text-slate-600 hover:text-amber-700 transition" title="Edit Pembelian PO">
+                                <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                            </button>
+                            <button type="button" onclick="openDeletePurchaseModal('${escapeHtml(po.poNumber)}')" class="p-1.5 rounded-lg bg-slate-100 hover:bg-rose-100 text-slate-600 hover:text-rose-700 transition" title="Hapus Pembelian PO">
+                                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                            </button>
+                        </div>
                     </td>
                 </tr>
             `).join('');
+            lucide.createIcons();
         }
 
-        function openPurchaseModal() {
-            document.getElementById('modalTitle').textContent = 'Penerimaan Barang & Faktur Pembelian PBF';
+        function openPurchaseModal(poNumber = null) {
+            const po = poNumber ? state.purchases.find(p => p.poNumber === poNumber) : null;
+            document.getElementById('modalTitle').textContent = po ? `Edit Faktur Pembelian: ${po.poNumber}` : 'Penerimaan Barang & Faktur Pembelian PBF';
             document.getElementById('modalBody').innerHTML = `
-                <form onsubmit="savePurchaseForm(event)" class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                <form onsubmit="savePurchaseForm(event, '${escapeHtml(poNumber || '')}')" class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
                     <div>
                         <label class="block font-semibold text-slate-700 mb-1">No. Faktur / PO</label>
-                        <input id="poNum" required value="PO-${getLocalDateStr().slice(0, 7).replace('-', '')}-${String(state.purchases.length + 1).padStart(3, '0')}" class="w-full px-3 py-2 rounded-xl border border-slate-200">
+                        <input id="poNum" required ${po ? 'readonly' : ''} value="${escapeHtml(po ? po.poNumber : `PO-${getLocalDateStr().slice(0, 7).replace('-', '')}-${String(state.purchases.length + 1).padStart(3, '0')}`)}" class="w-full px-3 py-2 rounded-xl border border-slate-200 ${po ? 'bg-slate-100' : ''}">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Tanggal Faktur</label>
+                        <input id="poDate" type="date" required value="${escapeHtml(po ? po.date : getLocalDateStr())}" class="w-full px-3 py-2 rounded-xl border border-slate-200">
                     </div>
                     <div>
                         <label class="block font-semibold text-slate-700 mb-1">Supplier PBF</label>
                         <select id="poSupplier" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white">
-                            ${state.suppliers.map(s => `<option value="${escapeHtml(s.name)}">${escapeHtml(s.name)}</option>`).join('')}
+                            ${state.suppliers.map(s => `<option value="${escapeHtml(s.name)}" ${po?.supplier === s.name ? 'selected' : ''}>${escapeHtml(s.name)}</option>`).join('')}
                         </select>
                     </div>
                     <div>
                         <label class="block font-semibold text-slate-700 mb-1">Pilih Obat Diterima</label>
                         <select id="poSku" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white">
-                            ${state.products.map(p => `<option value="${escapeHtml(p.sku)}">${escapeHtml(p.name)}</option>`).join('')}
+                            ${state.products.map(p => `<option value="${escapeHtml(p.sku)}" ${po?.sku === p.sku ? 'selected' : ''}>${escapeHtml(p.name)}</option>`).join('')}
                         </select>
                     </div>
                     <div>
-                        <label class="block font-semibold text-slate-700 mb-1">Nomor Batch Baru</label>
-                        <input id="poBatch" required value="B-NEW-${state.batches.length + 1}" class="w-full px-3 py-2 rounded-xl border border-slate-200">
+                        <label class="block font-semibold text-slate-700 mb-1">Nomor Batch</label>
+                        <input id="poBatch" required value="${escapeHtml(po ? po.batchNo : `B-NEW-${state.batches.length + 1}`)}" class="w-full px-3 py-2 rounded-xl border border-slate-200">
                     </div>
                     <div>
                         <label class="block font-semibold text-slate-700 mb-1">Tanggal Kedaluwarsa Batch</label>
-                        <input id="poExpiry" type="date" required value="${getOffsetDateStr(540)}" class="w-full px-3 py-2 rounded-xl border border-slate-200">
+                        <input id="poExpiry" type="date" required value="${escapeHtml(po ? po.expiry : getOffsetDateStr(540))}" class="w-full px-3 py-2 rounded-xl border border-slate-200">
                     </div>
                     <div>
                         <label class="block font-semibold text-slate-700 mb-1">Jumlah Diterima (Qty)</label>
-                        <input id="poQty" type="number" required value="25" min="1" class="w-full px-3 py-2 rounded-xl border border-slate-200">
+                        <input id="poQty" type="number" required value="${po ? po.qty : 25}" min="1" class="w-full px-3 py-2 rounded-xl border border-slate-200">
                     </div>
                     <div>
                         <label class="block font-semibold text-slate-700 mb-1">Harga Beli Satuan (Rp)</label>
-                        <input id="poBuyPrice" type="number" required value="12000" min="0" class="w-full px-3 py-2 rounded-xl border border-slate-200">
+                        <input id="poBuyPrice" type="number" required value="${po ? po.buyPrice : 12000}" min="0" class="w-full px-3 py-2 rounded-xl border border-slate-200">
                     </div>
-                    <div>
+                    <div class="sm:col-span-2">
                         <label class="block font-semibold text-slate-700 mb-1">Status Pembayaran</label>
                         <select id="poStatus" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white">
-                            <option value="Lunas">Lunas (Tunai/Transfer)</option>
-                            <option value="Hutang (Tempo 30 Hari)">Hutang (Tempo 30 Hari)</option>
+                            <option value="Lunas" ${po?.status === 'Lunas' ? 'selected' : ''}>Lunas (Tunai/Transfer)</option>
+                            <option value="Hutang (Tempo 30 Hari)" ${po?.status !== 'Lunas' && po ? 'selected' : ''}>Hutang (Tempo 30 Hari)</option>
                         </select>
                     </div>
                     <div class="sm:col-span-2 pt-3 border-t border-slate-200 flex justify-end gap-2">
                         <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border border-slate-200">Batal</button>
-                        <button type="submit" class="px-5 py-2 rounded-xl bg-emerald-600 text-white font-bold">Terima Barang & Tambah Stok</button>
+                        <button type="submit" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold">${po ? 'Simpan Perubahan PO' : 'Terima Barang & Tambah Stok'}</button>
                     </div>
                 </form>
             `;
             document.getElementById('modalOverlay').classList.remove('hidden');
         }
 
-        function savePurchaseForm(e) {
+        function savePurchaseForm(e, existingPoNumber = '') {
             e.preventDefault();
             const sku = document.getElementById('poSku').value;
             const prod = state.products.find(p => p.sku === sku);
@@ -3220,13 +3447,51 @@
             const expiry = document.getElementById('poExpiry').value;
             const supplier = document.getElementById('poSupplier').value;
             const poNumber = document.getElementById('poNum').value.trim();
+            const poDate = document.getElementById('poDate').value || getLocalDateStr();
             const status = document.getElementById('poStatus').value;
             const total = qty * buyPrice;
+
+            if (existingPoNumber) {
+                const existingPo = state.purchases.find(p => p.poNumber === existingPoNumber);
+                if (!existingPo) return;
+
+                // Revert old payable if previously unpaid
+                if (existingPo.status !== 'Lunas') {
+                    applySupplierPayableDelta(existingPo.supplier, -Number(existingPo.total || 0));
+                }
+                // Apply new payable if unpaid
+                if (status !== 'Lunas') {
+                    applySupplierPayableDelta(supplier, total);
+                }
+
+                // Adjust product stock delta if same SKU
+                const qtyDelta = qty - Number(existingPo.qty || 0);
+                if (existingPo.sku === sku && qtyDelta !== 0) {
+                    prod.stock = Math.max(0, Number(prod.stock || 0) + qtyDelta);
+                }
+
+                existingPo.date = poDate;
+                existingPo.supplier = supplier;
+                existingPo.sku = sku;
+                existingPo.productName = prod.name;
+                existingPo.batchNo = batchNo;
+                existingPo.expiry = expiry;
+                existingPo.qty = qty;
+                existingPo.buyPrice = buyPrice;
+                existingPo.total = total;
+                existingPo.status = status;
+
+                syncToSpreadsheet('updatePurchaseInSheet', existingPo);
+                closeModal();
+                renderPurchasesTable();
+                renderNotifications();
+                showToast(`Faktur pembelian ${poNumber} berhasil diperbarui.`, 'success');
+                return;
+            }
 
             prod.stock = Number(prod.stock || 0) + qty;
             state.batches.push({ batchNo, sku, productName: prod.name, supplier, expiry, qty, buyPrice });
 
-            // Record mutation
             state.mutations.unshift({
                 timestamp: getCurrentDateTimeStr(),
                 sku,
@@ -3238,14 +3503,13 @@
                 user: state.currentUser ? state.currentUser.name : 'Petugas'
             });
 
-            // Sync Supplier Payable if Hutang
             if (status !== 'Lunas') {
                 applySupplierPayableDelta(supplier, total);
             }
 
             const newPo = {
                 poNumber,
-                date: getLocalDateStr(),
+                date: poDate,
                 supplier,
                 sku,
                 productName: prod.name,
@@ -3264,6 +3528,24 @@
             renderPurchasesTable();
             renderNotifications();
             showToast(`Penerimaan ${poNumber} berhasil! Stok ${prod.name} +${qty}.`, 'success');
+        }
+
+        function openDeletePurchaseModal(poNum) {
+            const po = state.purchases.find(p => p.poNumber === poNum);
+            if (!po) return;
+            openConfirmDeleteModal(
+                'Konfirmasi Hapus Pembelian PO',
+                `Anda akan menghapus faktur pembelian <strong>${escapeHtml(po.poNumber)}</strong> (${escapeHtml(po.productName)} — ${formatRupiah(po.total)}) dari <strong>${escapeHtml(po.supplier)}</strong>.`,
+                () => {
+                    if (po.status !== 'Lunas') {
+                        applySupplierPayableDelta(po.supplier, -Number(po.total || 0));
+                    }
+                    state.purchases = state.purchases.filter(p => p.poNumber !== poNum);
+                    syncToSpreadsheet('deletePurchaseFromSheet', poNum, po.supplier, po.status !== 'Lunas' ? Number(po.total || 0) : 0);
+                    renderPurchasesTable();
+                    showToast(`Faktur pembelian ${poNum} berhasil dihapus.`, 'warning');
+                }
+            );
         }
 
         function markPoPaid(poNum) {
@@ -3303,14 +3585,23 @@
                             <span class="px-2.5 py-1 rounded-full text-[10px] font-bold ${badge}">${escapeHtml(r.status)}</span>
                         </td>
                         <td class="py-3 px-4 text-right whitespace-nowrap">
-                            ${r.status !== 'Selesai'
-                                ? `<button type="button" onclick="sendPrescriptionToPos('${escapeHtml(r.no)}')" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold">Proses ke Kasir</button>`
-                                : `<span class="text-slate-400 text-[11px]">Sudah Ditebus</span>`
-                            }
+                            <div class="flex items-center justify-end gap-1.5">
+                                ${r.status !== 'Selesai'
+                                    ? `<button type="button" onclick="sendPrescriptionToPos('${escapeHtml(r.no)}')" class="px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold">Kasir</button>`
+                                    : ''
+                                }
+                                <button type="button" onclick="openPrescriptionModal('${escapeHtml(r.no)}')" class="p-1.5 rounded-lg bg-slate-100 hover:bg-amber-100 text-slate-600 hover:text-amber-700 transition" title="Edit Resep">
+                                    <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                                </button>
+                                <button type="button" onclick="openDeletePrescriptionModal('${escapeHtml(r.no)}')" class="p-1.5 rounded-lg bg-slate-100 hover:bg-rose-100 text-slate-600 hover:text-rose-700 transition" title="Hapus Resep">
+                                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                </button>
+                            </div>
                         </td>
                     </tr>
                 `;
             }).join('');
+            lucide.createIcons();
         }
 
         function sendPrescriptionToPos(no) {
@@ -3319,56 +3610,64 @@
             handleLoadPrescriptionToPos(no);
         }
 
-        function openPrescriptionModal() {
-            document.getElementById('modalTitle').textContent = 'Pencatatan & Skrining Resep Dokter';
+        function openPrescriptionModal(rxNo = null) {
+            const rx = rxNo ? state.prescriptions.find(r => r.no === rxNo) : null;
+            document.getElementById('modalTitle').textContent = rx ? `Edit Resep Dokter: ${rx.no}` : 'Pencatatan & Skrining Resep Dokter';
             document.getElementById('modalBody').innerHTML = `
-                <form onsubmit="savePrescriptionForm(event)" class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                <form onsubmit="savePrescriptionForm(event, '${escapeHtml(rxNo || '')}')" class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
                     <div>
                         <label class="block font-semibold text-slate-700 mb-1">Nomor Resep</label>
-                        <input id="rxNo" required value="RSP-${getLocalDateStr().replace(/-/g, '')}-${String(state.prescriptions.length + 1).padStart(2, '0')}" class="w-full px-3 py-2 rounded-xl border border-slate-200">
+                        <input id="rxNo" required ${rx ? 'readonly' : ''} value="${escapeHtml(rx ? rx.no : `RSP-${getLocalDateStr().replace(/-/g, '')}-${String(state.prescriptions.length + 1).padStart(2, '0')}`)}" class="w-full px-3 py-2 rounded-xl border border-slate-200 ${rx ? 'bg-slate-100' : ''}">
                     </div>
                     <div>
                         <label class="block font-semibold text-slate-700 mb-1">Nama Pasien</label>
-                        <input id="rxPatient" required placeholder="Nama lengkap pasien" class="w-full px-3 py-2 rounded-xl border border-slate-200">
+                        <input id="rxPatient" required value="${escapeHtml(rx ? rx.patient : '')}" placeholder="Nama lengkap pasien" class="w-full px-3 py-2 rounded-xl border border-slate-200">
                     </div>
                     <div>
                         <label class="block font-semibold text-slate-700 mb-1">Nama Dokter Penulis</label>
-                        <input id="rxDoctor" required placeholder="dr. Nama Dokter, Sp..." class="w-full px-3 py-2 rounded-xl border border-slate-200">
+                        <input id="rxDoctor" required value="${escapeHtml(rx ? rx.doctor : '')}" placeholder="dr. Nama Dokter, Sp..." class="w-full px-3 py-2 rounded-xl border border-slate-200">
                     </div>
                     <div>
                         <label class="block font-semibold text-slate-700 mb-1">Obat Resep</label>
                         <select id="rxSku" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white">
-                            ${state.products.map(p => `<option value="${escapeHtml(p.sku)}">${escapeHtml(p.name)}</option>`).join('')}
+                            ${state.products.map(p => `<option value="${escapeHtml(p.sku)}" ${rx?.sku === p.sku ? 'selected' : ''}>${escapeHtml(p.name)}</option>`).join('')}
                         </select>
                     </div>
                     <div>
                         <label class="block font-semibold text-slate-700 mb-1">Jumlah Obat</label>
-                        <input id="rxQty" type="number" required value="2" min="1" class="w-full px-3 py-2 rounded-xl border border-slate-200">
+                        <input id="rxQty" type="number" required value="${rx ? rx.qty : 2}" min="1" class="w-full px-3 py-2 rounded-xl border border-slate-200">
                     </div>
                     <div>
                         <label class="block font-semibold text-slate-700 mb-1">Aturan Pakai (Signa)</label>
-                        <input id="rxSigna" required placeholder="3 x sehari 1 tablet sesudah makan" class="w-full px-3 py-2 rounded-xl border border-slate-200">
+                        <input id="rxSigna" required value="${escapeHtml(rx ? rx.signa : '')}" placeholder="3 x sehari 1 tablet sesudah makan" class="w-full px-3 py-2 rounded-xl border border-slate-200">
                     </div>
+                    ${rx ? `
+                    <div class="sm:col-span-2">
+                        <label class="block font-semibold text-slate-700 mb-1">Status Verifikasi</label>
+                        <select id="rxStatus" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white">
+                            ${['Menunggu', 'Diproses', 'Selesai'].map(st => `<option ${rx.status === st ? 'selected' : ''}>${st}</option>`).join('')}
+                        </select>
+                    </div>` : ''}
                     <div class="sm:col-span-2">
                         <label class="block font-semibold text-slate-700 mb-1">Catatan Skrining Farmasetis Apoteker</label>
-                        <input id="rxNotes" required value="Dosis sesuai usia pasien, tidak ada interaksi obat." class="w-full px-3 py-2 rounded-xl border border-slate-200">
+                        <input id="rxNotes" required value="${escapeHtml(rx ? rx.notes : 'Dosis sesuai usia pasien, tidak ada interaksi obat.')}" class="w-full px-3 py-2 rounded-xl border border-slate-200">
                     </div>
                     <div class="sm:col-span-2 pt-3 border-t border-slate-200 flex justify-end gap-2">
                         <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border border-slate-200">Batal</button>
-                        <button type="submit" class="px-5 py-2 rounded-xl bg-emerald-600 text-white font-bold">Simpan Resep</button>
+                        <button type="submit" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold">${rx ? 'Simpan Perubahan' : 'Simpan Resep'}</button>
                     </div>
                 </form>
             `;
             document.getElementById('modalOverlay').classList.remove('hidden');
         }
 
-        function savePrescriptionForm(e) {
+        function savePrescriptionForm(e, existingRxNo = '') {
             e.preventDefault();
             const sku = document.getElementById('rxSku').value;
             const prod = state.products.find(p => p.sku === sku);
-            const newRx = {
+            const rxData = {
                 no: document.getElementById('rxNo').value.trim(),
-                date: getLocalDateStr(),
+                date: existingRxNo ? (state.prescriptions.find(r => r.no === existingRxNo)?.date || getLocalDateStr()) : getLocalDateStr(),
                 patient: document.getElementById('rxPatient').value.trim(),
                 doctor: document.getElementById('rxDoctor').value.trim(),
                 sku,
@@ -3376,13 +3675,36 @@
                 qty: Number(document.getElementById('rxQty').value),
                 signa: document.getElementById('rxSigna').value.trim(),
                 notes: document.getElementById('rxNotes').value.trim(),
-                status: 'Menunggu'
+                status: document.getElementById('rxStatus')?.value || 'Menunggu'
             };
-            state.prescriptions.unshift(newRx);
-            syncToSpreadsheet('savePrescriptionToSheet', newRx);
+
+            if (existingRxNo) {
+                const idx = state.prescriptions.findIndex(r => r.no === existingRxNo);
+                if (idx > -1) state.prescriptions[idx] = rxData;
+                syncToSpreadsheet('updatePrescriptionInSheet', rxData);
+                showToast(`Resep ${rxData.no} berhasil diperbarui.`, 'success');
+            } else {
+                state.prescriptions.unshift(rxData);
+                syncToSpreadsheet('savePrescriptionToSheet', rxData);
+                showToast('Resep baru berhasil dicatat dan siap diverifikasi.', 'success');
+            }
             closeModal();
             renderPrescriptionsTable();
-            showToast('Resep baru berhasil dicatat dan siap diverifikasi.', 'success');
+        }
+
+        function openDeletePrescriptionModal(rxNo) {
+            const rx = state.prescriptions.find(r => r.no === rxNo);
+            if (!rx) return;
+            openConfirmDeleteModal(
+                'Konfirmasi Hapus Resep Dokter',
+                `Anda akan menghapus resep <strong>${escapeHtml(rx.no)}</strong> atas nama pasien <strong>${escapeHtml(rx.patient)}</strong> (${escapeHtml(rx.drugName)}).`,
+                () => {
+                    state.prescriptions = state.prescriptions.filter(r => r.no !== rxNo);
+                    syncToSpreadsheet('deletePrescriptionFromSheet', rxNo);
+                    renderPrescriptionsTable();
+                    showToast(`Resep ${rxNo} berhasil dihapus.`, 'warning');
+                }
+            );
         }
 
         // ======================== 14. PELANGGAN & SUPPLIER MODULES ========================
@@ -3397,37 +3719,62 @@
                     <td class="py-3 px-4 text-slate-600">${escapeHtml(c.address)}</td>
                     <td class="py-3 px-4 text-center font-bold">${c.txCount}x</td>
                     <td class="py-3 px-4 text-right font-bold text-emerald-700 whitespace-nowrap">${formatRupiah(c.totalSpent)}</td>
+                    <td class="py-3 px-4 whitespace-nowrap">
+                        <div class="flex items-center justify-center gap-1.5">
+                            <button type="button" onclick="openCustomerModal('${escapeHtml(c.id)}')" class="p-1.5 rounded-lg bg-slate-100 hover:bg-amber-100 text-slate-600 hover:text-amber-700 transition" title="Edit Pelanggan">
+                                <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                            </button>
+                            <button type="button" onclick="openDeleteCustomerModal('${escapeHtml(c.id)}')" class="p-1.5 rounded-lg bg-slate-100 hover:bg-rose-100 text-slate-600 hover:text-rose-700 transition" title="Hapus Pelanggan">
+                                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                            </button>
+                        </div>
+                    </td>
                 </tr>
             `).join('');
+            lucide.createIcons();
         }
 
-        function openCustomerModal() {
-            document.getElementById('modalTitle').textContent = 'Tambah Pelanggan / Pasien Tetap';
+        function openCustomerModal(custId = null) {
+            const cust = custId ? state.customers.find(c => c.id === custId) : null;
+            document.getElementById('modalTitle').textContent = cust ? `Edit Pelanggan: ${cust.name}` : 'Tambah Pelanggan / Pasien Tetap';
             document.getElementById('modalBody').innerHTML = `
-                <form onsubmit="saveCustomerForm(event)" class="space-y-4 text-xs">
+                <form onsubmit="saveCustomerForm(event, '${escapeHtml(custId || '')}')" class="space-y-4 text-xs">
                     <div>
                         <label class="block font-semibold text-slate-700 mb-1">Nama Lengkap</label>
-                        <input id="cName" required class="w-full px-3 py-2 rounded-xl border border-slate-200">
+                        <input id="cName" required value="${escapeHtml(cust ? cust.name : '')}" class="w-full px-3 py-2 rounded-xl border border-slate-200">
                     </div>
                     <div>
                         <label class="block font-semibold text-slate-700 mb-1">Nomor Telepon / WhatsApp</label>
-                        <input id="cPhone" required class="w-full px-3 py-2 rounded-xl border border-slate-200">
+                        <input id="cPhone" required value="${escapeHtml(cust ? cust.phone : '')}" class="w-full px-3 py-2 rounded-xl border border-slate-200">
                     </div>
                     <div>
                         <label class="block font-semibold text-slate-700 mb-1">Alamat Lengkap</label>
-                        <input id="cAddr" required class="w-full px-3 py-2 rounded-xl border border-slate-200">
+                        <input id="cAddr" required value="${escapeHtml(cust ? cust.address : '')}" class="w-full px-3 py-2 rounded-xl border border-slate-200">
                     </div>
                     <div class="pt-3 border-t border-slate-200 flex justify-end gap-2">
                         <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border border-slate-200">Batal</button>
-                        <button type="submit" class="px-5 py-2 rounded-xl bg-emerald-600 text-white font-bold">Simpan Pelanggan</button>
+                        <button type="submit" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold">${cust ? 'Simpan Perubahan' : 'Simpan Pelanggan'}</button>
                     </div>
                 </form>
             `;
             document.getElementById('modalOverlay').classList.remove('hidden');
         }
 
-        function saveCustomerForm(e) {
+        function saveCustomerForm(e, existingId = '') {
             e.preventDefault();
+            if (existingId) {
+                const cust = state.customers.find(c => c.id === existingId);
+                if (!cust) return;
+                cust.name = document.getElementById('cName').value.trim();
+                cust.phone = document.getElementById('cPhone').value.trim();
+                cust.address = document.getElementById('cAddr').value.trim();
+                syncToSpreadsheet('updateCustomerInSheet', cust);
+                closeModal();
+                renderCustomersTable();
+                showToast(`Data pelanggan ${cust.name} berhasil diperbarui.`, 'success');
+                return;
+            }
+
             const newCust = {
                 id: `CUST-${String(state.customers.length).padStart(3, '0')}`,
                 name: document.getElementById('cName').value.trim(),
@@ -3441,6 +3788,25 @@
             closeModal();
             renderCustomersTable();
             showToast('Data pelanggan baru berhasil ditambahkan.', 'success');
+        }
+
+        function openDeleteCustomerModal(custId) {
+            if (custId === 'CUST-000') {
+                showToast('Pelanggan default (Walk-in) tidak dapat dihapus.', 'warning');
+                return;
+            }
+            const cust = state.customers.find(c => c.id === custId);
+            if (!cust) return;
+            openConfirmDeleteModal(
+                'Konfirmasi Hapus Pelanggan',
+                `Anda akan menghapus data pelanggan <strong>${escapeHtml(cust.name)}</strong> (${escapeHtml(cust.id)}).`,
+                () => {
+                    state.customers = state.customers.filter(c => c.id !== custId);
+                    syncToSpreadsheet('deleteCustomerFromSheet', custId);
+                    renderCustomersTable();
+                    showToast(`Pelanggan ${cust.name} berhasil dihapus.`, 'warning');
+                }
+            );
         }
 
         function renderSuppliersTable() {
@@ -3457,49 +3823,84 @@
                     <td class="py-3 px-4 text-slate-600">${escapeHtml(s.address)}</td>
                     <td class="py-3 px-4 font-mono text-[11px] text-slate-600">${escapeHtml(s.terms)}</td>
                     <td class="py-3 px-4 text-right font-bold whitespace-nowrap ${Number(s.payable) > 0 ? 'text-rose-600' : 'text-emerald-700'}">${formatRupiah(s.payable)}</td>
+                    <td class="py-3 px-4 whitespace-nowrap">
+                        <div class="flex items-center justify-center gap-1.5">
+                            <button type="button" onclick="openSupplierModal('${escapeHtml(s.id)}')" class="p-1.5 rounded-lg bg-slate-100 hover:bg-amber-100 text-slate-600 hover:text-amber-700 transition" title="Edit Supplier">
+                                <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                            </button>
+                            <button type="button" onclick="openDeleteSupplierModal('${escapeHtml(s.id)}')" class="p-1.5 rounded-lg bg-slate-100 hover:bg-rose-100 text-slate-600 hover:text-rose-700 transition" title="Hapus Supplier">
+                                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                            </button>
+                        </div>
+                    </td>
                 </tr>
             `).join('');
+            lucide.createIcons();
         }
 
-        function openSupplierModal() {
-            document.getElementById('modalTitle').textContent = 'Tambah Distributor / PBF Resmi';
+        function openSupplierModal(suppId = null) {
+            const supp = suppId ? state.suppliers.find(s => s.id === suppId) : null;
+            document.getElementById('modalTitle').textContent = supp ? `Edit Supplier PBF: ${supp.name}` : 'Tambah Distributor / PBF Resmi';
             document.getElementById('modalBody').innerHTML = `
-                <form onsubmit="saveSupplierForm(event)" class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                <form onsubmit="saveSupplierForm(event, '${escapeHtml(suppId || '')}')" class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
                     <div>
                         <label class="block font-semibold text-slate-700 mb-1">Nama Perusahaan PBF</label>
-                        <input id="sName" required class="w-full px-3 py-2 rounded-xl border border-slate-200">
+                        <input id="sName" required value="${escapeHtml(supp ? supp.name : '')}" class="w-full px-3 py-2 rounded-xl border border-slate-200">
                     </div>
                     <div>
                         <label class="block font-semibold text-slate-700 mb-1">Nama Kontak Salesman</label>
-                        <input id="sContact" required class="w-full px-3 py-2 rounded-xl border border-slate-200">
+                        <input id="sContact" required value="${escapeHtml(supp ? supp.contact : '')}" class="w-full px-3 py-2 rounded-xl border border-slate-200">
                     </div>
                     <div>
                         <label class="block font-semibold text-slate-700 mb-1">Telepon</label>
-                        <input id="sPhone" required class="w-full px-3 py-2 rounded-xl border border-slate-200">
+                        <input id="sPhone" required value="${escapeHtml(supp ? supp.phone : '')}" class="w-full px-3 py-2 rounded-xl border border-slate-200">
                     </div>
                     <div>
                         <label class="block font-semibold text-slate-700 mb-1">Email</label>
-                        <input id="sEmail" type="email" required class="w-full px-3 py-2 rounded-xl border border-slate-200">
+                        <input id="sEmail" type="email" required value="${escapeHtml(supp ? supp.email : '')}" class="w-full px-3 py-2 rounded-xl border border-slate-200">
                     </div>
                     <div>
                         <label class="block font-semibold text-slate-700 mb-1">Alamat</label>
-                        <input id="sAddress" required placeholder="Kota / Kawasan Industri" class="w-full px-3 py-2 rounded-xl border border-slate-200">
+                        <input id="sAddress" required value="${escapeHtml(supp ? supp.address : '')}" placeholder="Kota / Kawasan Industri" class="w-full px-3 py-2 rounded-xl border border-slate-200">
                     </div>
                     <div>
                         <label class="block font-semibold text-slate-700 mb-1">Termin & Rekening</label>
-                        <input id="sTerms" required placeholder="NET 30 - Bank Mandiri..." class="w-full px-3 py-2 rounded-xl border border-slate-200">
+                        <input id="sTerms" required value="${escapeHtml(supp ? supp.terms : '')}" placeholder="NET 30 - Bank Mandiri..." class="w-full px-3 py-2 rounded-xl border border-slate-200">
                     </div>
+                    ${supp ? `
+                    <div class="sm:col-span-2">
+                        <label class="block font-semibold text-slate-700 mb-1">Saldo Hutang Berjalan (Rp)</label>
+                        <input id="sPayable" type="number" min="0" required value="${Number(supp.payable || 0)}" class="w-full px-3 py-2 rounded-xl border border-slate-200 font-bold">
+                    </div>` : ''}
                     <div class="sm:col-span-2 pt-3 border-t border-slate-200 flex justify-end gap-2">
                         <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border border-slate-200">Batal</button>
-                        <button type="submit" class="px-5 py-2 rounded-xl bg-emerald-600 text-white font-bold">Simpan Supplier</button>
+                        <button type="submit" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold">${supp ? 'Simpan Perubahan' : 'Simpan Supplier'}</button>
                     </div>
                 </form>
             `;
             document.getElementById('modalOverlay').classList.remove('hidden');
         }
 
-        function saveSupplierForm(e) {
+        function saveSupplierForm(e, existingId = '') {
             e.preventDefault();
+            if (existingId) {
+                const supp = state.suppliers.find(s => s.id === existingId);
+                if (!supp) return;
+                supp.name = document.getElementById('sName').value.trim();
+                supp.contact = document.getElementById('sContact').value.trim();
+                supp.phone = document.getElementById('sPhone').value.trim();
+                supp.email = document.getElementById('sEmail').value.trim();
+                supp.address = document.getElementById('sAddress').value.trim();
+                supp.terms = document.getElementById('sTerms').value.trim();
+                supp.payable = Number(document.getElementById('sPayable')?.value ?? supp.payable);
+
+                syncToSpreadsheet('updateSupplierInSheet', supp);
+                closeModal();
+                renderSuppliersTable();
+                showToast(`Data Supplier ${supp.name} berhasil diperbarui.`, 'success');
+                return;
+            }
+
             const newSupp = {
                 id: `SUP-${String(state.suppliers.length + 1).padStart(2, '0')}`,
                 name: document.getElementById('sName').value.trim(),
@@ -3515,6 +3916,21 @@
             closeModal();
             renderSuppliersTable();
             showToast('Data Supplier PBF berhasil disimpan.', 'success');
+        }
+
+        function openDeleteSupplierModal(suppId) {
+            const supp = state.suppliers.find(s => s.id === suppId);
+            if (!supp) return;
+            openConfirmDeleteModal(
+                'Konfirmasi Hapus Supplier PBF',
+                `Anda akan menghapus supplier <strong>${escapeHtml(supp.name)}</strong> (${escapeHtml(supp.contact)}).`,
+                () => {
+                    state.suppliers = state.suppliers.filter(s => s.id !== suppId);
+                    syncToSpreadsheet('deleteSupplierFromSheet', suppId);
+                    renderSuppliersTable();
+                    showToast(`Supplier ${supp.name} berhasil dihapus.`, 'warning');
+                }
+            );
         }
 
         // ======================== 15. LAPORAN & KEUANGAN MODULE ========================
@@ -3714,7 +4130,7 @@
             if (!tbody) return;
 
             if (state.expenses.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="4" class="py-8 text-center text-slate-400">Belum ada catatan pengeluaran operasional.</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="5" class="py-8 text-center text-slate-400">Belum ada catatan pengeluaran operasional.</td></tr>`;
                 return;
             }
 
@@ -3724,70 +4140,103 @@
                     <td class="py-3 px-4 font-semibold text-slate-700">${escapeHtml(x.category)}</td>
                     <td class="py-3 px-4 text-slate-600">${escapeHtml(x.desc)}</td>
                     <td class="py-3 px-4 text-right font-bold whitespace-nowrap ${Number(x.amount) > 0 ? 'text-rose-600' : 'text-emerald-700'}">${formatRupiah(x.amount)}</td>
+                    <td class="py-3 px-4 whitespace-nowrap">
+                        <div class="flex items-center justify-center gap-1.5">
+                            <button type="button" onclick="openExpenseModal('${escapeHtml(x.id)}')" class="p-1.5 rounded-lg bg-slate-100 hover:bg-amber-100 text-slate-600 hover:text-amber-700 transition" title="Edit Catatan">
+                                <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                            </button>
+                            <button type="button" onclick="openDeleteExpenseModal('${escapeHtml(x.id)}')" class="p-1.5 rounded-lg bg-slate-100 hover:bg-rose-100 text-slate-600 hover:text-rose-700 transition" title="Hapus Catatan">
+                                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                            </button>
+                        </div>
+                    </td>
                 </tr>
             `).join('');
+            lucide.createIcons();
         }
 
         function renderShiftCalculation() {
-            const todayStr = getLocalDateStr();
-            const todaySales = state.sales.filter(s => String(s.time || '').slice(0, 10) === todayStr);
+            const today = getLocalDateStr();
+            const todaySales = state.sales.filter(s => String(s.time || '').slice(0, 10) === today);
             const opening = Number(document.getElementById('shiftOpeningCash')?.value || 0);
             const cashSales = todaySales.filter(s => s.method === 'Tunai').reduce((a, b) => a + Number(b.total || 0), 0);
             const nonCashSales = todaySales.filter(s => s.method !== 'Tunai').reduce((a, b) => a + Number(b.total || 0), 0);
             const totalExp = state.expenses
-                .filter(x => x.date === todayStr && x.category !== 'Berita Acara Shift')
+                .filter(x => x.date === today && x.category !== 'Berita Acara Shift')
                 .reduce((a, b) => a + Number(b.amount || 0), 0);
+
             const expectedCash = opening + cashSales - totalExp;
             const actualCash = Number(document.getElementById('shiftActualCashInput')?.value || 0);
             const variance = actualCash - expectedCash;
 
-            document.getElementById('shiftCashSalesDisplay').textContent = formatRupiah(cashSales);
-            document.getElementById('shiftNonCashSalesDisplay').textContent = formatRupiah(nonCashSales);
-            document.getElementById('shiftExpensesDisplay').textContent = '- ' + formatRupiah(totalExp);
-            document.getElementById('shiftExpectedCashDisplay').textContent = formatRupiah(expectedCash);
-
+            const cashEl = document.getElementById('shiftCashSalesDisplay');
+            const nonCashEl = document.getElementById('shiftNonCashSalesDisplay');
+            const expEl = document.getElementById('shiftExpensesDisplay');
+            const expectedEl = document.getElementById('shiftExpectedCashDisplay');
             const varEl = document.getElementById('shiftVarianceDisplay');
-            varEl.textContent = (variance >= 0 ? '+ ' : '- ') + formatRupiah(Math.abs(variance));
-            varEl.className = `font-extrabold text-sm ${variance === 0 ? 'text-emerald-700' : (variance > 0 ? 'text-blue-600' : 'text-rose-600')}`;
 
+            if (cashEl) cashEl.textContent = formatRupiah(cashSales);
+            if (nonCashEl) nonCashEl.textContent = formatRupiah(nonCashSales);
+            if (expEl) expEl.textContent = '- ' + formatRupiah(totalExp);
+            if (expectedEl) expectedEl.textContent = formatRupiah(expectedCash);
+            if (varEl) {
+                varEl.textContent = (variance >= 0 ? '+ ' : '') + formatRupiah(variance);
+                varEl.className = `font-extrabold text-sm ${variance === 0 ? 'text-emerald-700' : (variance > 0 ? 'text-blue-600' : 'text-rose-600')}`;
+            }
             return { opening, cashSales, nonCashSales, totalExp, expectedCash, actualCash, variance };
         }
 
-        function openExpenseModal() {
-            document.getElementById('modalTitle').textContent = 'Catat Pengeluaran Kas Kecil';
+        function openExpenseModal(expId = null) {
+            const exp = expId ? state.expenses.find(x => x.id === expId) : null;
+            document.getElementById('modalTitle').textContent = exp ? `Edit Catatan Biaya: ${exp.id}` : 'Catat Pengeluaran Kas Kecil';
             document.getElementById('modalBody').innerHTML = `
-                <form onsubmit="saveExpenseForm(event)" class="space-y-4 text-xs">
+                <form onsubmit="saveExpenseForm(event, '${escapeHtml(expId || '')}')" class="space-y-4 text-xs">
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Tanggal</label>
+                        <input id="expDate" type="date" required value="${escapeHtml(exp ? exp.date : getLocalDateStr())}" class="w-full px-3 py-2 rounded-xl border border-slate-200">
+                    </div>
                     <div>
                         <label class="block font-semibold text-slate-700 mb-1">Kategori Biaya</label>
                         <select id="expCat" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white">
-                            <option>Perlengkapan Apotek</option>
-                            <option>Utilitas & Kebersihan</option>
-                            <option>Konsumsi & Operasional Shift</option>
-                            <option>Transport & Kurir Obat</option>
+                            ${['Perlengkapan Apotek', 'Utilitas & Kebersihan', 'Konsumsi & Operasional Shift', 'Transport & Kurir Obat', 'Berita Acara Shift'].map(c => `<option ${exp?.category === c ? 'selected' : ''}>${c}</option>`).join('')}
                         </select>
                     </div>
                     <div>
                         <label class="block font-semibold text-slate-700 mb-1">Keterangan Pengeluaran</label>
-                        <input id="expDesc" required placeholder="Contoh: Beli kertas struk thermal 5 roll" class="w-full px-3 py-2 rounded-xl border border-slate-200">
+                        <input id="expDesc" required value="${escapeHtml(exp ? exp.desc : '')}" placeholder="Contoh: Beli kertas struk thermal 5 roll" class="w-full px-3 py-2 rounded-xl border border-slate-200">
                     </div>
                     <div>
                         <label class="block font-semibold text-slate-700 mb-1">Nominal (Rp)</label>
-                        <input id="expAmount" type="number" min="1" required value="25000" class="w-full px-3 py-2 rounded-xl border border-slate-200">
+                        <input id="expAmount" type="number" min="0" required value="${exp ? exp.amount : 25000}" class="w-full px-3 py-2 rounded-xl border border-slate-200">
                     </div>
                     <div class="pt-3 border-t border-slate-200 flex justify-end gap-2">
                         <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border border-slate-200">Batal</button>
-                        <button type="submit" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold">Simpan Pengeluaran</button>
+                        <button type="submit" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold">${exp ? 'Simpan Perubahan' : 'Simpan Pengeluaran'}</button>
                     </div>
                 </form>
             `;
             document.getElementById('modalOverlay').classList.remove('hidden');
         }
 
-        function saveExpenseForm(e) {
+        function saveExpenseForm(e, existingId = '') {
             e.preventDefault();
+            if (existingId) {
+                const exp = state.expenses.find(x => x.id === existingId);
+                if (!exp) return;
+                exp.date = document.getElementById('expDate').value;
+                exp.category = document.getElementById('expCat').value;
+                exp.desc = document.getElementById('expDesc').value.trim();
+                exp.amount = Number(document.getElementById('expAmount').value);
+                syncToSpreadsheet('updateExpenseInSheet', exp);
+                closeModal();
+                renderShiftsModule();
+                showToast('Catatan pengeluaran berhasil diperbarui.', 'success');
+                return;
+            }
+
             const newExp = {
                 id: `EXP-${String(state.expenses.length + 1).padStart(2, '0')}`,
-                date: getLocalDateStr(),
+                date: document.getElementById('expDate').value || getLocalDateStr(),
                 category: document.getElementById('expCat').value,
                 desc: document.getElementById('expDesc').value.trim(),
                 amount: Number(document.getElementById('expAmount').value),
@@ -3800,29 +4249,32 @@
             showToast('Catatan pengeluaran berhasil disimpan.', 'success');
         }
 
+        function openDeleteExpenseModal(expId) {
+            const exp = state.expenses.find(x => x.id === expId);
+            if (!exp) return;
+            openConfirmDeleteModal(
+                'Konfirmasi Hapus Catatan Biaya',
+                `Anda akan menghapus catatan <strong>${escapeHtml(exp.category)}</strong>: "${escapeHtml(exp.desc)}" sebesar <strong>${formatRupiah(exp.amount)}</strong>.`,
+                () => {
+                    state.expenses = state.expenses.filter(x => x.id !== expId);
+                    syncToSpreadsheet('deleteExpenseFromSheet', expId);
+                    renderShiftsModule();
+                    showToast('Catatan pengeluaran berhasil dihapus.', 'warning');
+                }
+            );
+        }
+
         function handleCloseShift() {
             const calc = renderShiftCalculation();
-            const sidebarBadge = document.getElementById('sidebarShiftBadge');
+            const badge = document.getElementById('sidebarShiftBadge');
             const cardBadge = document.getElementById('shiftCardStatusBadge');
             const btn = document.getElementById('btnToggleShift');
 
             if (state.shiftActive) {
                 state.shiftActive = false;
-                const shiftRecord = {
-                    id: `SHF-${Date.now().toString().slice(-4)}`,
-                    date: getLocalDateStr(),
-                    category: 'Berita Acara Shift',
-                    desc: `Tutup Shift (${state.currentUser ? state.currentUser.name : 'Kasir'}) — Aktual: ${formatRupiah(calc.actualCash)}, Selisih: ${formatRupiah(calc.variance)}`,
-                    amount: 0,
-                    variance: calc.variance,
-                    user: state.currentUser ? state.currentUser.name : 'Kasir'
-                };
-                state.expenses.unshift(shiftRecord);
-                syncToSpreadsheet('saveShiftClosingToSheet', shiftRecord);
-
-                if (sidebarBadge) {
-                    sidebarBadge.textContent = 'SHIFT DITUTUP';
-                    sidebarBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200';
+                if (badge) {
+                    badge.textContent = 'SHIFT DITUTUP';
+                    badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300';
                 }
                 if (cardBadge) {
                     cardBadge.textContent = 'Shift Ditutup';
@@ -3831,14 +4283,25 @@
                 if (btn) {
                     btn.innerHTML = `<i data-lucide="unlock" class="w-4 h-4"></i><span>Buka Shift Kasir Baru</span>`;
                 }
+
+                const shiftRecord = {
+                    id: `SHF-${Date.now().toString().slice(-4)}`,
+                    date: getLocalDateStr(),
+                    category: 'Berita Acara Shift',
+                    desc: `Tutup Shift — Kas Sistem ${formatRupiah(calc.expectedCash)}, Fisik ${formatRupiah(calc.actualCash)}, Selisih ${formatRupiah(calc.variance)}`,
+                    amount: 0,
+                    variance: calc.variance,
+                    user: state.currentUser ? state.currentUser.name : 'Kasir'
+                };
+                state.expenses.unshift(shiftRecord);
+                syncToSpreadsheet('saveShiftClosingToSheet', shiftRecord);
                 renderShiftsModule();
-                lucide.createIcons();
-                showToast('Rekonsiliasi Shift Kasir berhasil ditutup & dicatat!', 'success');
+                showToast('Berita acara Tutup Shift Kasir berhasil disimpan!', 'success');
             } else {
                 state.shiftActive = true;
-                if (sidebarBadge) {
-                    sidebarBadge.textContent = 'SHIFT AKTIF';
-                    sidebarBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200';
+                if (badge) {
+                    badge.textContent = 'SHIFT AKTIF';
+                    badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200';
                 }
                 if (cardBadge) {
                     cardBadge.textContent = 'Shift Aktif';
@@ -3847,9 +4310,9 @@
                 if (btn) {
                     btn.innerHTML = `<i data-lucide="lock" class="w-4 h-4"></i><span>Tutup Shift & Simpan Berita Acara</span>`;
                 }
-                lucide.createIcons();
-                showToast('Shift kasir baru telah dibuka.', 'success');
+                showToast('Shift kasir baru dibuka kembali.', 'success');
             }
+            lucide.createIcons();
         }
 
         // ======================== 17. PENGGUNA & ROLE MODULE ========================
@@ -3862,7 +4325,6 @@
         }
 
         function loadUsersFromStorage() {
-            if (!IS_PREVIEW) return;
             try {
                 const saved = localStorage.getItem('apotama_users_v3');
                 if (saved) {
@@ -3889,12 +4351,18 @@
                     </td>
                     <td class="py-3 px-4 text-right whitespace-nowrap">
                         <div class="flex items-center justify-end gap-1.5">
+                            <button type="button" onclick="openUserModal('${escapeHtml(u.id)}')" class="p-1.5 rounded-lg bg-slate-100 hover:bg-amber-100 text-slate-600 hover:text-amber-700 transition" title="Edit Pengguna">
+                                <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                            </button>
                             <button type="button" onclick="openChangeUserPasswordModal('${escapeHtml(u.id)}')" class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 font-semibold inline-flex items-center gap-1 transition" title="Ubah Password Pengguna">
                                 <i data-lucide="key-round" class="w-3.5 h-3.5"></i>
-                                <span>Ubah Password</span>
+                                <span>Password</span>
                             </button>
                             <button type="button" onclick="toggleUserStatus('${escapeHtml(u.id)}')" class="px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-600 font-semibold transition">
                                 ${u.status === 'Aktif' ? 'Nonaktifkan' : 'Aktifkan'}
+                            </button>
+                            <button type="button" onclick="openDeleteUserModal('${escapeHtml(u.id)}')" class="p-1.5 rounded-lg bg-slate-100 hover:bg-rose-100 text-slate-600 hover:text-rose-700 transition" title="Hapus Pengguna">
+                                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
                             </button>
                         </div>
                     </td>
@@ -3903,51 +4371,77 @@
             lucide.createIcons();
         }
 
-        function openUserModal() {
-            document.getElementById('modalTitle').textContent = 'Tambah Akun Pengguna Baru';
+        function openUserModal(userId = null) {
+            const u = userId ? state.users.find(x => x.id === userId) : null;
+            document.getElementById('modalTitle').textContent = u ? `Edit Akun Pengguna: ${u.name}` : 'Tambah Akun Pengguna Baru';
             document.getElementById('modalBody').innerHTML = `
-                <form onsubmit="saveUserForm(event)" class="space-y-4 text-xs">
+                <form onsubmit="saveUserForm(event, '${escapeHtml(userId || '')}')" class="space-y-4 text-xs">
                     <div>
                         <label class="block font-semibold text-slate-700 mb-1">Nama Lengkap</label>
-                        <input id="uName" required placeholder="Nama Pengguna" class="w-full px-3 py-2 rounded-xl border border-slate-200">
+                        <input id="uName" required value="${escapeHtml(u ? u.name : '')}" placeholder="Nama Pengguna" class="w-full px-3 py-2 rounded-xl border border-slate-200">
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
                             <label class="block font-semibold text-slate-700 mb-1">Username</label>
-                            <input id="uUser" required placeholder="username" class="w-full px-3 py-2 rounded-xl border border-slate-200">
+                            <input id="uUser" required value="${escapeHtml(u ? u.username : '')}" placeholder="username" class="w-full px-3 py-2 rounded-xl border border-slate-200">
                         </div>
                         <div>
                             <label class="block font-semibold text-slate-700 mb-1">Role Hak Akses</label>
                             <select id="uRole" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white">
-                                <option value="Super Admin">Super Admin</option>
-                                <option value="Administrator">Administrator</option>
-                                <option value="Owner">Owner</option>
-                                <option value="Kasir">Kasir</option>
+                                ${['Super Admin', 'Administrator', 'Owner', 'Kasir'].map(r => `<option value="${r}" ${u?.role === r ? 'selected' : ''}>${r}</option>`).join('')}
                             </select>
                         </div>
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div>
+                        <div class="${u ? 'sm:col-span-2' : ''}">
                             <label class="block font-semibold text-slate-700 mb-1">Email</label>
-                            <input id="uEmail" type="email" required placeholder="email@apotama.id" class="w-full px-3 py-2 rounded-xl border border-slate-200">
+                            <input id="uEmail" type="email" required value="${escapeHtml(u ? u.email : '')}" placeholder="email@apotama.id" class="w-full px-3 py-2 rounded-xl border border-slate-200">
                         </div>
+                        ${!u ? `
                         <div>
                             <label class="block font-semibold text-slate-700 mb-1">Password Awal</label>
                             <input id="uPass" type="password" required minlength="4" placeholder="Minimal 4 karakter" class="w-full px-3 py-2 rounded-xl border border-slate-200">
-                        </div>
+                        </div>` : ''}
                     </div>
                     <div class="pt-3 border-t border-slate-200 flex justify-end gap-2">
                         <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border border-slate-200">Batal</button>
-                        <button type="submit" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold">Simpan Pengguna</button>
+                        <button type="submit" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold">${u ? 'Simpan Perubahan' : 'Simpan Pengguna'}</button>
                     </div>
                 </form>
             `;
             document.getElementById('modalOverlay').classList.remove('hidden');
         }
 
-        function saveUserForm(e) {
+        function saveUserForm(e, existingId = '') {
             e.preventDefault();
             const usernameVal = document.getElementById('uUser').value.trim().toLowerCase();
+
+            if (existingId) {
+                const u = state.users.find(x => x.id === existingId);
+                if (!u) return;
+                if (state.users.some(x => x.id !== existingId && String(x.username || '').toLowerCase() === usernameVal)) {
+                    showToast(`Username "${usernameVal}" sudah digunakan akun lain!`, 'error');
+                    return;
+                }
+                const oldUsername = u.username;
+                u.name = document.getElementById('uName').value.trim();
+                u.username = usernameVal;
+                u.email = document.getElementById('uEmail').value.trim();
+                u.role = document.getElementById('uRole').value;
+
+                if (state.currentUser && state.currentUser.id === u.id) {
+                    state.currentUser = { ...state.currentUser, name: u.name, username: u.username, email: u.email, role: u.role };
+                    document.getElementById('userNameDisplay').textContent = u.name;
+                    document.getElementById('userRoleDisplay').textContent = u.role;
+                }
+                persistUsers();
+                syncToSpreadsheet('updateUserInSheet', oldUsername, u);
+                closeModal();
+                renderUsersTable();
+                showToast(`Akun pengguna ${u.name} berhasil diperbarui.`, 'success');
+                return;
+            }
+
             if (state.users.some(u => String(u.username || '').toLowerCase() === usernameVal)) {
                 showToast(`Username "${usernameVal}" sudah digunakan!`, 'error');
                 return;
@@ -3968,6 +4462,26 @@
             closeModal();
             renderUsersTable();
             showToast(`Pengguna ${newUser.name} berhasil ditambahkan.`, 'success');
+        }
+
+        function openDeleteUserModal(id) {
+            const u = state.users.find(x => x.id === id);
+            if (!u) return;
+            if (state.currentUser && state.currentUser.id === u.id) {
+                showToast('Anda tidak dapat menghapus akun yang sedang dipakai login.', 'error');
+                return;
+            }
+            openConfirmDeleteModal(
+                'Konfirmasi Hapus Pengguna',
+                `Anda akan menghapus akun pengguna <strong>${escapeHtml(u.name)}</strong> (@${escapeHtml(u.username)}, Role: ${escapeHtml(u.role)}).`,
+                () => {
+                    state.users = state.users.filter(x => x.id !== id);
+                    persistUsers();
+                    syncToSpreadsheet('deleteUserFromSheet', u.id, u.username);
+                    renderUsersTable();
+                    showToast(`Akun ${u.name} berhasil dihapus.`, 'warning');
+                }
+            );
         }
 
         function openChangeUserPasswordModal(id) {
@@ -4285,7 +4799,42 @@
         }
 
         // ======================== 19. MODAL UTILITIES ========================
+        let pendingDeleteAction = null;
+
+        function openConfirmDeleteModal(title, messageHtml, onConfirm) {
+            pendingDeleteAction = onConfirm;
+            document.getElementById('modalTitle').textContent = title;
+            document.getElementById('modalBody').innerHTML = `
+                <div class="space-y-4 text-xs">
+                    <div class="flex items-start gap-3 p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800">
+                        <i data-lucide="alert-triangle" class="w-5 h-5 text-rose-600 shrink-0 mt-0.5"></i>
+                        <div>
+                            <p class="font-bold text-sm">Apakah Anda yakin ingin menghapus data ini?</p>
+                            <p class="mt-1 text-rose-700 leading-relaxed">${messageHtml}</p>
+                        </div>
+                    </div>
+                    <div class="pt-2 flex justify-end gap-2">
+                        <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 font-semibold hover:bg-slate-50">Batal</button>
+                        <button type="button" onclick="executePendingDelete()" class="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold flex items-center gap-1.5">
+                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                            <span>Ya, Hapus Data</span>
+                        </button>
+                    </div>
+                </div>
+            `;
+            document.getElementById('modalOverlay').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function executePendingDelete() {
+            const fn = pendingDeleteAction;
+            pendingDeleteAction = null;
+            closeModal();
+            if (typeof fn === 'function') fn();
+        }
+
         function closeModal() {
+            pendingDeleteAction = null;
             document.getElementById('modalOverlay')?.classList.add('hidden');
         }
 
